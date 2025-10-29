@@ -227,6 +227,7 @@ const okImages = ['pics/ok1.png', 'pics/ok2.png', 'pics/ok3.png', 'pics/ok4.png'
 const koImages = ['pics/ko1.png', 'pics/ko2.png', 'pics/ko3.png', 'pics/ko4.png', 'pics/ko5.png', 'pics/ko6.png'];
 let feedbackModal;
 let feedbackImage;
+let feedbackText;
 
 // UI Helper Functions
 const dragHandsUI = document.getElementById('drag-hands-ui');
@@ -397,6 +398,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalElement = document.getElementById('feedbackModal');
     feedbackModal = new bootstrap.Modal(modalElement);
     feedbackImage = document.getElementById('feedback-image');
+    feedbackText = document.getElementById('feedback-text');
 
     // Initialize all 6 clocks
     clocks = Array.from({ length: 6 }, (_, i) => new Clock(`clock-container-${i+1}`));
@@ -444,10 +446,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 break;
         }
 
-        const imageArray = (correctAnswersCount === totalQuestions) ? okImages : koImages;
+        const isSuccess = correctAnswersCount === totalQuestions;
+        const imageArray = isSuccess ? okImages : koImages;
+        const feedbackMessage = isSuccess ? "Well done!" : "Keep trying!";
+
         const randomImage = imageArray[Math.floor(Math.random() * imageArray.length)];
         
         feedbackImage.src = randomImage;
+        feedbackText.textContent = feedbackMessage;
         feedbackModal.show();
         hasUserInteracted = false; // Reset for the next interaction
         setTimeout(() => { feedbackModal.hide(); }, 3500);
