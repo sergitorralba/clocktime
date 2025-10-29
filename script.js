@@ -55,7 +55,7 @@ class Clock {
         this.svg.appendChild(this.minuteHand);
 
         this.hourHand = document.createElementNS(SVG_NS, "line");
-        this.hourHand.setAttribute("x1", this.centerX); 
+        this.hourHand.setAttribute("x1", this.centerX);
         this.hourHand.setAttribute("y1", this.centerY);
         this.hourHand.setAttribute("x2", this.centerX);
         this.hourHand.setAttribute("y2", 50.4); // 42 * 1.2
@@ -132,6 +132,7 @@ class Clock {
     handleInteraction(event) {
         if (!this.isDraggable || !this.activeHand) return; // Check isDraggable
         event.preventDefault();
+        hasUserInteracted = true;
 
         const rect = this.svg.getBoundingClientRect();
         const clientX = event.touches ? event.touches[0].clientX : event.clientX;
@@ -220,6 +221,12 @@ class Clock {
 let questions = [];
 let clocks = [];
 let currentDifficulty = 'easy'; // Default difficulty
+let hasUserInteracted = false;
+
+const okImages = ['pics/ok1.png', 'pics/ok2.png', 'pics/ok3.png', 'pics/ok4.png', 'pics/ok5.png', 'pics/ok6.png'];
+const koImages = ['pics/ko1.png', 'pics/ko2.png', 'pics/ko3.png', 'pics/ko4.png', 'pics/ko5.png', 'pics/ko6.png'];
+let feedbackModal;
+let feedbackImage;
 
 // UI Helper Functions
 const dragHandsUI = document.getElementById('drag-hands-ui');
@@ -275,6 +282,7 @@ function generateHardTime() {
 }
 
 function setupNewRound() {
+    hasUserInteracted = false;
     let timeGenerator;
     let generatedQuestions = [];
     let usedHours = new Set();
@@ -286,8 +294,14 @@ function setupNewRound() {
         if (i >= 4) { // Only clear inputs for clock-to-time mode
             const hourInput = document.getElementById(`hour-input-${i}`);
             const minuteInput = document.getElementById(`minute-input-${i}`);
-            if (hourInput) hourInput.value = '';
-            if (minuteInput) minuteInput.value = '';
+            if (hourInput) {
+                hourInput.value = '';
+                hourInput.oninput = () => { hasUserInteracted = true; };
+            }
+            if (minuteInput) {
+                minuteInput.value = '';
+                minuteInput.oninput = () => { hasUserInteracted = true; };
+            }
         }
     }
 
@@ -380,6 +394,10 @@ function setupNewRound() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    const modalElement = document.getElementById('feedbackModal');
+    feedbackModal = new bootstrap.Modal(modalElement);
+    feedbackImage = document.getElementById('feedback-image');
+
     // Initialize all 6 clocks
     clocks = Array.from({ length: 6 }, (_, i) => new Clock(`clock-container-${i+1}`));
 
@@ -387,18 +405,25 @@ document.addEventListener('DOMContentLoaded', () => {
     updateDifficultyButtons(); // Set initial active button
 
     document.getElementById('validate-btn').addEventListener('click', () => {
+        if (!hasUserInteracted) return; // Do nothing if no changes were made
+
+        let correctAnswersCount = 0;
+        const totalQuestions = 3;
+
         switch (currentDifficulty) {
             case 'clock-to-time':
                 questions.forEach((question, i) => {
                     const hourInput = document.getElementById(`hour-input-${i+4}`);
                     const minuteInput = document.getElementById(`minute-input-${i+4}`);
-                    
-                    // Use 0 if input is empty or not a number
                     const userHour = parseInt(hourInput.value, 10) || 0;
                     const userMinute = parseInt(minuteInput.value, 10) || 0;
-
                     const isCorrect = userHour === question.hour && userMinute === question.minute;
+                    
                     showInputFeedback(i + 4, isCorrect, { hour: userHour, minute: userMinute });
+
+                    if (isCorrect) {
+                        correctAnswersCount++;
+                    }
                 });
                 break;
             case 'easy':
@@ -409,13 +434,27 @@ document.addEventListener('DOMContentLoaded', () => {
                     const userTime = clock.getTime();
                     const questionTime = questions[i];
                     const isCorrect = userTime.hour === questionTime.hour && userTime.minute === questionTime.minute;
+
                     clock.showFeedback(isCorrect);
+
+                    if (isCorrect) {
+                        correctAnswersCount++;
+                    }
                 });
                 break;
         }
+
+        const imageArray = (correctAnswersCount === totalQuestions) ? okImages : koImages;
+        const randomImage = imageArray[Math.floor(Math.random() * imageArray.length)];
+        
+        feedbackImage.src = randomImage;
+        feedbackModal.show();
+        hasUserInteracted = false; // Reset for the next interaction
+        setTimeout(() => { feedbackModal.hide(); }, 3500);
     });
 
     document.getElementById('reset-btn').addEventListener('click', () => {
+        feedbackModal.hide();
         setupNewRound(); // Generate new questions and reset clocks
         updateDifficultyButtons(); // Update button active state after reset
     });
@@ -442,6 +481,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateDifficultyButtons();
     });
 });
+
 function showInputFeedback(feedbackId, isCorrect, userTime) {
     const feedbackDiv = document.getElementById(`feedback-${feedbackId}`);
     if(isCorrect) {
